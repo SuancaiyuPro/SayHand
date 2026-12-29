@@ -340,8 +340,19 @@ const RULES: &str = "你坐在用户旁边，替他操作电脑。你会看到�
 const TASK: &str = "窗口里有三个色块。把每一个都点一下，点在正中间：调用一次 act，steps 里写三步 click，color 写它的颜色。";
 const AGAIN: &str = "再来一遍，三个色块都点一下。";
 
+// Kimi K3 models always reason. Start the documented Chat API at low effort
+// for genuine desktop latency, without wasting requests probing unsupported
+// thinking=false or reasoning_effort=none options.
+fn kimi_k3_chat(format: Format, address: &str, model: &str) -> bool {
+    format == Format::Chat && model.trim().to_ascii_lowercase().starts_with("kimi-k3")
+        && reqwest::Url::parse(address).ok().is_some_and(|url| {
+            url.scheme() == "https" && matches!(url.host_str(), Some("api.moonshot.cn" | "api.moonshot.ai"))
+        })
+}
+
 /// The ways to keep a service from thinking, the likeliest first.
 fn ways(format: Format, address: &str, model: &str) -> Vec<(Depth, &'static str)> {
+    if kimi_k3_chat(format, address, model) { return vec![(Depth::Effort, "low")]; }
     let mut all = match format {
         Format::Messages => vec![(Depth::Thinking, ""), (Depth::Effort, "low")],
         Format::Responses => vec![(Depth::Reasoning, "none"), (Depth::Thinking, ""), (Depth::Enable, ""), (Depth::Reasoning, "low")],
@@ -562,6 +573,10 @@ impl Service<'_> {
     /// How it is asked in this language.
     async fn settle(&self, format: Format, address: &str, on: &impl Fn(Stage)) -> Result<Found, Refusal> {
         let mut m = Manner::new(format);
+        if kimi_k3_chat(format, address, self.model) {
+            m.depth = Depth::Effort;
+            m.least = "low".into();
+        }
         let mut seen = self.insist(address, &mut m, With::All).await?;
         on(Stage::Trying);
         if !seen.good() {

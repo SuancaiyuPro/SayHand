@@ -311,3 +311,15 @@ fn every_reason_is_said_in_words() {
     }
     assert!(Refusal::NoModel(vec!["a".into(), "b".into()]).text().contains("a、b"));
 }
+
+#[test]
+fn kimi_k3_uses_low_effort_only_on_official_chat_api() {
+    for host in ["api.moonshot.cn", "api.moonshot.ai"] {
+        let address = format!("https://{host}/v1/chat/completions");
+        assert_eq!(super::ways(Format::Chat, &address, "kimi-k3.2-flash"), vec![(Depth::Effort, "low")]);
+        assert!(super::kimi_k3_chat(Format::Chat, &address, "kimi-k3.1-pro"));
+        assert!(!super::kimi_k3_chat(Format::Chat, &address, "kimi-k2.6"));
+        assert!(!super::kimi_k3_chat(Format::Responses, &address, "kimi-k3.2-flash"));
+    }
+    assert!(!super::kimi_k3_chat(Format::Chat, "https://api.moonshot.cn.example.com/v1", "kimi-k3.2-flash"));
+}

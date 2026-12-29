@@ -237,11 +237,11 @@ button.row:active kbd,.keys.new kbd{transform:translateY(2px);box-shadow:0 0 0 1
 <main id="page"></main>
 <script>
 "use strict";
-const NAMES = { deepseek: "DeepSeek", api: "OpenAI", gpt: "GPT" };
+const NAMES = { deepseek: "DeepSeek", kimi: "Kimi", api: "OpenAI", gpt: "GPT" };
 const WORDS = {
   zh: {
     plan: "ChatGPT 订阅", next: "继续", skip: "跳过", start: "开始", back: "返回", cancel: "取消",
-    connect: "连接", connecting: "正在连接…", connected: "已连接", getKey: "获取 API Key", paste: "粘贴", privacy: "隐私", browser: "在浏览器中继续", best: "推荐", usage: "管理用量", swap: "更换", cut: "断开连接", out: "退出登录",
+    connect: "连接", connecting: "正在连接…", connected: "已连接", getKey: "获取 API Key", addKimi: "添加 Kimi API", paste: "粘贴", privacy: "隐私", browser: "在浏览器中继续", best: "推荐", usage: "管理用量", swap: "更换", cut: "断开连接", out: "退出登录",
     work: "操作模型", hear: "听写模型", custom: "自定义", customApi: "自定义 API", unset: "未设置", noHear: "订阅不含听写", oneMore: "还差这一步", planOneMore: "ChatGPT 订阅已连接。\n订阅不含听写，还差这一步。", needKey: "ChatGPT 订阅不含听写，需要一个 API Key", shared: "和操作模型共用", typeOnly: "先不设置，用打字", tryType: "点小球打字",
     signin: "登录", loginBad: "登录失败", again: "重试", other: "换个账号", team: "团队账号可能被管理员限制", url: "地址", modelName: "模型名", choose: "选择或搜索", listing: "正在获取…", noList: "没有取到模型列表，请手动填写", noModel: "选择模型", addService: "添加服务商", label: "名称", edit: "编辑", save: "保存",
     dropSure: (name) => `删除 ${name}？`, dropped: (then) => "会停下正在做的事，" + then.map(([side, who]) => (who ? `${side}改用 ${who}` : `${side}变为未设置`)).join("，"), test: "测试", testing: "正在测试…", use: "使用",
@@ -253,7 +253,7 @@ const WORDS = {
   },
   en: {
     plan: "ChatGPT plan", next: "Continue", skip: "Skip", start: "Start", back: "Back", cancel: "Cancel",
-    connect: "Connect", connecting: "Connecting…", connected: "Connected", getKey: "Get an API key", paste: "Paste", privacy: "Privacy", browser: "Continue in your browser", best: "Recommended", usage: "Manage usage", swap: "Change", cut: "Disconnect", out: "Sign out",
+    connect: "Connect", connecting: "Connecting…", connected: "Connected", getKey: "Get an API key", addKimi: "Add Kimi API", paste: "Paste", privacy: "Privacy", browser: "Continue in your browser", best: "Recommended", usage: "Manage usage", swap: "Change", cut: "Disconnect", out: "Sign out",
     work: "Action model", hear: "Speech model", custom: "Custom", customApi: "Custom API", unset: "Not set", noHear: "Not part of the plan", oneMore: "One more step", planOneMore: "ChatGPT plan connected.\nIt doesn’t include speech: one more step.", needKey: "The ChatGPT plan doesn’t include speech. It needs an API key", shared: "Same key as the action model", typeOnly: "Not now, I’ll type", tryType: "Click the ball and type",
     signin: "Sign in", loginBad: "Sign-in failed", again: "Try again", other: "Use another account", team: "Team accounts may be restricted by their admin", url: "Address", modelName: "Model", choose: "Choose or search", listing: "Loading…", noList: "No list of models here. Enter the name", noModel: "Choose a model", addService: "Add a provider", label: "Name", edit: "Edit", save: "Save",
     dropSure: (name) => `Delete ${name}?`, dropped: (then) => "Stops what it is doing. " + then.map(([side, who]) => (who ? `${side} changes to ${who}` : `${side} will not be set`)).join(". "), test: "Test", testing: "Testing…", use: "Use it",
@@ -303,14 +303,14 @@ const name = (who) => NAMES[who] ?? w(who);
 
 // --- the two things there are to choose ---
 
-const TABS = { work: ["gpt", "deepseek", "custom"], hear: ["api", "deepseek", "custom"] };
+const TABS = { work: ["gpt", "deepseek", "kimi", "custom"], hear: ["api", "deepseek", "custom"] };
 // the account behind one of them, by its name in state.acc
 const acc = (side, who) => (who !== "custom" ? state.acc[who] : state.services.find((x) => x.id === state.service[side]) || again(side));
 // The one of the user's own that this side goes back to: the one that was used before, or the only one there is. With several it is for the user to say.
 const again = (side) => { const all = state.services.filter((x) => x[side]); return all.find((x) => x.id === last[side]) || (all.length === 1 ? all[0] : undefined); };
 // whose account would be used with this tab; "": it has to be connected first
-const owner = (side, tab) => (tab !== "gpt" ? (acc(side, tab) ? tab : "") : ["plan", "api"].includes(state.work) ? state.work : state.acc.plan ? "plan" : state.acc.api ? "api" : "");
-const tabOf = (side) => (side === "work" && ["plan", "api"].includes(state.work) ? "gpt" : state[side] || TABS[side].find((t) => owner(side, t)) || TABS[side][side === "hear" ? 1 : 0]);
+const owner = (side, tab) => (tab === "kimi" ? "" : tab !== "gpt" ? (acc(side, tab) ? tab : "") : ["plan", "api"].includes(state.work) ? state.work : state.acc.plan ? "plan" : state.acc.api ? "api" : "");
+const tabOf = (side) => (side === "work" && ["plan", "api"].includes(state.work) ? "gpt" : side === "work" && state.work === "custom" && isKimi(acc(side, "custom")) ? "kimi" : state[side] || TABS[side].find((t) => owner(side, t)) || TABS[side][side === "hear" ? 1 : 0]);
 const big = (side) => { const u = state[side]; return !u ? w("unset") : u === "custom" ? acc(side, u).full[side] || acc(side, u)[side].split("/").pop() : side === "work" && u !== "deepseek" ? "GPT" : NAMES[u]; };
 const small = (side) => { const u = state[side]; return !u ? (side === "hear" && state.work === "plan" ? w("noHear") : "") : u === "plan" ? w("plan") : u === "custom" ? acc(side, u).name : "API Key"; };
 
@@ -656,12 +656,20 @@ const more = (tab) => w("more-" + (tab !== "gpt" ? "token" : owner("work", tab) 
 const speed = (tab) => state.rows.filter((r) => r.id === (tab === "gpt" ? "speed" : "speed-" + tab)).map((r) => choice(r, more(tab)));
 const precise = (tab) => state.rows.filter((r) => r.id === "precise-" + tab).map(explained);
 // Those that are there, each with the model this side uses of it. A press changes to it; one that has no model for this side yet is asked for it first.
-const services = () => el("div", { class: "rows many", style: "margin-top:14px;background:none" }, state.services.map((x) => {
+const services = (entries = state.services, kimi = false) => el("div", { class: "rows many", style: "margin-top:14px;background:none" }, entries.map((x) => {
   const { side } = view, on = state.service[side] === x.id;
   return el("div", { class: "who" + chosen(x.id) }, el("button", { id: "s-" + x.id, "aria-pressed": String(on), disabled: on, onclick: () => (x[side] ? pick(side, x) : change(x)) }, el("span", {}, x.name), el("span", { class: "tiny" }, x.full[side] || x[side] || w("noModel"))),
     text(w("edit"), () => change(x), { id: "edit-" + x.id, "aria-label": w("edit") + " " + x.name }), on ? icon("on") : el("span", { style: "width:18px" }));
-}), el("button", { class: "row", id: "add", onclick: () => move({ page: "service", id: "", up: view.page, form: {} }) }, el("span", { class: "fill" }, w("add")), icon("more")));
+}), el("button", { class: "row", id: "add", onclick: () => kimi ? startKimi(view.page) : move({ page: "service", id: "", up: view.page, form: {} }) }, el("span", { class: "fill" }, w(kimi ? "addKimi" : "add")), icon("more")));
 
+const isKimi = (service) => {
+  try {
+    const u = new URL(service?.url || "");
+    return u.protocol === "https:" && ["api.moonshot.cn", "api.moonshot.ai"].includes(u.hostname) && !u.port && !u.username && !u.password;
+  } catch { return false; }
+};
+const kimiPreset = (lang) => ({ url: lang === "zh" ? "https://api.moonshot.cn/v1/chat/completions" : "https://api.moonshot.ai/v1/chat/completions", model: "kimi-k3.2-flash", name: "Kimi", key: "" });
+const startKimi = (from) => move({ page: "service", side: "work", id: "", up: from, from, form: kimiPreset(state.lang) });
 // --- the pages ---
 
 const any = () => !!state.work;
@@ -691,7 +699,7 @@ const PAGES = {
     el("h1", { class: "center" }, w("work")),
     // the two that are recommended, as large as each other, and below them what else there is
     el("div", { class: "cards", style: "margin-top:24px" }, ["api", "deepseek"].map((who) => el("button", { class: "card", id: "f-" + who, onclick: () => link("work", who, "first") }, el("span", { class: "top" }, w("best"), icon("more")), el("b", {}, NAMES[who]), el("small", {}, "API")))),
-    el("div", { class: "rows", style: "margin-top:14px;border-top-color:transparent" }, ["plan", "custom"].map((who) => el("button", { class: "row", id: "f-" + who, onclick: () => link("work", who, "first") }, el("span", { class: "fill" }, w(who === "plan" ? "plan" : "customApi")), icon("more")))),
+    el("div", { class: "rows", style: "margin-top:14px;border-top-color:transparent" }, ["plan", "kimi", "custom"].map((who) => el("button", { class: "row", id: "f-" + who, onclick: () => who === "kimi" ? startKimi("first") : link("work", who, "first") }, el("span", { class: "fill" }, who === "kimi" ? "Kimi API" : w(who === "plan" ? "plan" : "customApi")), icon("more")))),
     el("div", { class: "end" }, text(w("privacy"), () => tell("open", { what: "privacy" }), { style: "display:block;margin:0 auto -6px" }), dots(0)),
   ],
 
@@ -836,7 +844,7 @@ const PAGES = {
 
   // the hand or the ear: who it is on top, and below it everything that belongs to this one, and nothing else
   model: () => {
-    const { side, tab } = view, who = owner(side, tab), typing = tab !== "gpt" && tab !== "custom" && (!who || view.edit);
+    const { side, tab } = view, who = owner(side, tab), typing = tab !== "gpt" && tab !== "custom" && tab !== "kimi" && (!who || view.edit);
     const change = () => move({ edit: true, key: "" });
     return [
       el("h1", {}, w(side)),
@@ -850,6 +858,8 @@ const PAGES = {
         account("work", "api", "API Key", state.acc.api && "···· " + state.acc.api.tail, () => link("work", "api", "model"), () => link("work", "api", "model")),
         account("work", "plan", w("plan"), state.acc.plan?.mail, () => login(false, "model"), () => login(true, "model")),
         speed(tab)),
+      tab === "kimi" && services(state.services.filter(isKimi), true),
+      tab === "kimi" && side === "work" && state.services.some(isKimi) && el("div", { class: "rows", style: "margin-top:-1px;position:relative" }, speed("custom"), precise("custom")),
       tab === "custom" && (state.services.length ? services() : service()),
       // below the list and not in it: it does not move away when there are many
       tab === "custom" && state.services.length > 0 && side === "work" && el("div", { class: "rows", style: "margin-top:-1px;position:relative" }, speed(tab), precise(tab)),

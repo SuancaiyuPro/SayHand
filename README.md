@@ -39,6 +39,8 @@ SayHand 想一直保持轻量，不会加很多额外的功能；想要更多，
 
 ## 模型
 
+本 fork 新增 **Kimi API** 操作模型入口。默认 Kimi K3.2 Flash（支持图像与工具调用），中国大陆 API 地址为 https://api.moonshot.cn/v1/chat/completions，国际版为 https://api.moonshot.ai/v1/chat/completions。输入自己对应地区的 Key 后，先使用原有的测试功能确认可用，再选择使用。Kimi 不提供此处的听写功能；语音需另配听写模型。Kimi K3 系列官方 Chat API 优先使用 low 推理强度。尚未完成真实接口实测。
+
 操作模型看截图、发键鼠操作，听写模型把语音转成文字，可以来自不同的服务商。
 
 | | 操作 | 听写 | |
