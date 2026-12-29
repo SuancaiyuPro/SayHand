@@ -1,0 +1,38 @@
+name: Windows Kimi build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'tools/test_kimi_ui.cjs'
+      - '.github/workflows/windows-kimi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-kimi-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Kimi UI
+        run: node tools/test_kimi_ui.cjs
+      - name: Build
+        run: cargo build --locked --release
+      - name: Kimi regression test
+        run: cargo test --locked --release kimi_k3_uses_low_effort_only_on_official_chat_api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SayHand-Kimi-windows-x64
+          path: |
+            target/release/sayhand.exe
+            LICENSE
+            README.md
+          if-no-files-found: error
+          retention-days: 7
